@@ -6,6 +6,35 @@ A simulated food-ordering service for India AI Open Round 2. The browser and ext
 
 Search restaurants or dishes, choose a cuisine and open a menu. The images illustrate cuisines. Prices, availability and ETAs come from the competition catalogue. Ask Genie to compare the displayed shortlist, then say “the second one” or use + Add. Try “make it two under 500”. Check the total and delivery details before saying “yes”.
 
+## Reviewer access and feature status
+
+**Test login** — Open the live demo in a private window for a fresh guest session. No password or shared account is needed. To test repeat login, create an account with a unique synthetic email such as reviewer-<unique-number>@example.org and a password of your choice (8–200 characters). Sign out and sign back in with that account. For isolated MCP tests, use the token endpoint below.
+
+| Area | Status |
+| --- | --- |
+| Browse, chat, edit cart, preview, order, track and cancel | Implemented with simulated delivery. All eight tools passed a live HTTP smoke test. |
+| Groq | Live search verified on selected requests. Local rules take over on failure. The 40-case evaluation below runs without Groq. |
+| Speech and language | Browser-dependent voice controls and basic Hinglish. No group ordering or weather integration. |
+
+### Environment example
+
+Run these shell commands in the project folder. For optional AI search, set GROQ_API_KEY privately in the host environment. Never commit its value.
+
+```sh
+export PORT=3000
+export DB=./twiggy.db
+export PUBLIC_ORIGIN=http://127.0.0.1:3000
+export GROQ_MODEL=openai/gpt-oss-20b
+export GROQ_REASONING_EFFORT=low
+npm start
+```
+
+### AI usage log
+
+- **Development** — The participant supplied the brief, chose Groq and configured credentials. OpenAI Codex generated substantial portions of the implementation, including the commerce backend, MCP tools, web interface, tests and documentation. It also assisted with GitHub publication, Railway deployment and debugging. The food imagery was AI-generated.
+- **Testing** — Codex ran local tests and sample evaluations, exercised the deployed API and corrected failures involving allergy disclosures, dish matching and quantity changes. Live tests exposed a model availability error and tool argument errors. Switching models and clarifying numeric filters resolved the tested requests.
+- **Runtime** — Groq proposes search filters. The server validates inputs, checks the catalogue and enforces checkout rules. The model has no direct order-placement tool.
+
 ## Start on a Mac
 
 Use Node.js 24.2 or newer. Open Terminal in this folder and run the following. There are no npm dependencies for the default app.

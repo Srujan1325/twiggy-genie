@@ -1,5 +1,21 @@
 # How Twiggy works
 
+## System diagram
+
+```mermaid
+flowchart TD
+    Web[Genie web app] -->|Authenticated chat| Agent[Node.js agent]
+    Agent <-->|Search filters only| Groq[Groq]
+    Agent -->|In-process JSON-RPC| Tools[MCP dispatcher]
+    Client[External MCP client] -->|Bearer token POST /mcp| Tools
+    Web -->|Catalogue API| Tools
+    Tools --> Rules[Commerce and checkout checks]
+    Rules --> Menu[JSON catalogue]
+    Rules --> DB[(SQLite users and sessions)]
+    DB -->|Order state| Server[Status simulator and SSE]
+    Server --> Web
+```
+
 ## Request path
 
 1. server.js authenticates each protected request using a bearer token. The browser starts as a separate guest. A registered user can log in again to retrieve their cart and orders.
