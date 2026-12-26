@@ -204,6 +204,11 @@ test('Groq adapter limits tool access, protects saved constraints and falls back
  assert.equal(url,'https://api.groq.com/openai/v1/chat/completions')
  assert.deepEqual(schema.tools.map(t=>t.function.name),['search_restaurants'])
  assert.ok(r.options.length&&r.options.every(d=>d.price<300&&d.veg_type==='veg'&&/dosa/i.test(d.name)))
+ const {interpret}=await import('./model.js')
+ mock.mock.mockImplementation(async()=>Response.json({error:{code:'invalid_api_key',message:'sensitive'}},{status:401}))
+ const trace=[]
+ assert.deepEqual(await interpret('show food',event=>trace.push(event)),{})
+ assert.deepEqual(trace,[{model:'Local fallback (HTTP 401 invalid_api_key)'}])
  mock.mock.mockImplementation(async()=>{throw Error('offline')})
  assert.equal((await turn(u,'order a dosa')).kind,'preview')
  assert.equal(read(u).orders.length,0)
