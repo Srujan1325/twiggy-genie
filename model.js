@@ -4,7 +4,7 @@ import {check,diets} from './store.js'
 import {cuisines,normalize} from './catalog.js'
 export function provider(){
  const {GROQ_API_KEY,GROQ_MODEL,MODEL_URL,MODEL_NAME,MODEL_KEY}=process.env
- if(GROQ_API_KEY?.trim())return {name:'Groq',url:'https://api.groq.com/openai/v1/chat/completions',model:GROQ_MODEL||'llama-3.3-70b-versatile',key:GROQ_API_KEY.trim().replace(/^Bearer\s+/i,'').replace(/^["']|["']$/g,'')}
+ if(GROQ_API_KEY?.trim())return {name:'Groq',url:'https://api.groq.com/openai/v1/chat/completions',model:GROQ_MODEL?.trim()||'openai/gpt-oss-20b',key:GROQ_API_KEY.trim().replace(/^Bearer\s+/i,'').replace(/^["']|["']$/g,'')}
  if(MODEL_NAME&&MODEL_URL)return {name:'AI',url:MODEL_URL,model:MODEL_NAME,key:MODEL_KEY}
 }
 const allowed=['query','cuisine','min_rating','min_spice','max_spice','max_price','max_eta_minutes','diet','exclude_allergens']
@@ -18,10 +18,13 @@ export async function interpret(text,emit){
   if(Date.now()-windowStart>60000){windowStart=Date.now();count=0}
   check(++count<=20,'Busy')
   reason='connection'
+  const oss=config.name==='Groq'&&config.model.startsWith('openai/gpt-oss-')
+  const effort=process.env.GROQ_REASONING_EFFORT
   const res=await fetch(config.url,{method:'POST',signal:AbortSignal.timeout(7000),redirect:'error',
    headers:{'Content-Type':'application/json',...(config.key?{Authorization:'Bearer '+config.key}:{})},
-   body:JSON.stringify({model:config.model,temperature:0,max_completion_tokens:240,
-    messages:[{role:'system',content:'Extract explicit food search preferences from English or Hinglish. Return one search_restaurants tool call. Use a short English dish name in query only for specific dishes, no generic words or restaurant names. Whole order max_price in INR. No guessed defaults. For vague or off-topic input return empty arguments. Cuisines: '+cuisines.join(', ')+'. Allergens: dairy,egg,peanut,tree_nut,soy,gluten,shellfish. Spice 1-5.'},{role:'user',content:text}],
+   body:JSON.stringify({model:config.model,temperature:0,max_completion_tokens:oss?1024:240,
+    ...(oss?{reasoning_effort:['low','medium','high'].includes(effort)?effort:'low'}:{}),
+    messages:[{role:'system',content:'Extract explicit food search preferences from English or Hinglish. Return one search_restaurants tool call. Use a short English dish name in query only for specific dishes, no generic words or restaurant names. Whole order max_price in INR. No guessed defaults. For vague or off-topic input return empty arguments. Cuisines: '+cuisines.join(', ')+'. Allergens: dairy,egg,peanut,tree_nut,soy,gluten,shellfish. Spice 1-5. Omit missing fields, never output null. Use JSON numbers for prices, times and spice. Vegetarian means diet "veg", never "vegetarian". Example: "mild vegetarian meal below 450 rupees" gives {"diet":"veg","max_spice":2,"max_price":450}. For spicy use min_spice 4.'},{role:'user',content:text}],
     tools:[{type:'function',function:{name:'search_restaurants',description:'Find matching dishes',parameters:{type:'object',properties,additionalProperties:false}}}],tool_choice:'required'})})
   if(!res.ok){
    const error=(await res.json().catch(()=>({})))?.error

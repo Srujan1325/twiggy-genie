@@ -87,7 +87,7 @@ Misses are IDs 5, 15, 20, 29 and 34. Pune has no paneer biryani for the ten-port
 
 ## Optional model and deployment
 
-For Groq, set GROQ_API_KEY in the server host’s private variables and deploy. GROQ_MODEL defaults to llama-3.3-70b-versatile. Keep credentials out of browser code and Git. Open Ask Genie and send “show spicy vegetarian dishes under 300”. Expand the trace to check for “Groq · search” or “Local fallback”. The provider label alone indicates configuration only.
+For Groq, set GROQ_API_KEY in the server host’s private variables and deploy. GROQ_MODEL defaults to openai/gpt-oss-20b. For GPT-OSS models, GROQ_REASONING_EFFORT defaults to low. Keep credentials out of browser code and Git. Open Ask Genie and send “show spicy vegetarian dishes under 300”. Expand the trace to check for “Groq · search” or “Local fallback”. The provider label alone indicates configuration only.
 
 The default agent uses deterministic parsing and a state machine. For an optional OpenAI-compatible chat completions endpoint accepting function tools, set MODEL_URL to the complete endpoint, MODEL_NAME to the deployed model and MODEL_KEY privately in the server environment. Restart. The provider receives the current request text, which can contain personal details. Use synthetic data. The provider can propose search filters only. A failed model call falls back to local rules. Provider responses are mocked in tests. The evaluation excludes provider calls. No model training or fine-tuning was done.
 
