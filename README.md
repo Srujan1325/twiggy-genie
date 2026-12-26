@@ -2,6 +2,10 @@
 
 A simulated food-ordering service for India AI Open Round 2. The browser and external MCP clients use the same eight handlers. The supplied JSON files retain all 120 restaurant IDs and 3,000 dish IDs across six cities. No purchases, payments or real deliveries occur.
 
+[Live demo](https://twiggy-genie-production-57afad81.up.railway.app/) · [MCP endpoint](https://twiggy-genie-production-57afad81.up.railway.app/mcp) (authenticated POST)
+
+Search restaurants or dishes, choose a cuisine and open a menu. The images illustrate cuisines. Prices, availability and ETAs come from the competition catalogue. Ask Genie to compare the displayed shortlist, then say “the second one” or use + Add. Try “make it two under 500”. Check the total and delivery details before saying “yes”.
+
 ## Start on a Mac
 
 Use Node.js 24.2 or newer. Open Terminal in this folder and run the following. There are no npm dependencies for the default app.
@@ -64,17 +68,17 @@ npm install --no-save --package-lock=false @modelcontextprotocol/sdk@1
 node inspector.mjs
 ```
 
-The first two commands use a fresh in-memory database and no model. The HTTP handler runs against in-process Node streams. The last two require a listening server. Set BASE to the public HTTPS origin to run them against a deployment. The HTTP network smoke check and SDK handshake have not been verified in the restricted build environment.
+The first two commands use a fresh in-memory database and no model. The HTTP handler runs against in-process Node streams. The last two require a listening server. Set BASE to the public HTTPS origin to run them against a deployment. The smoke check exercises all eight tools. The SDK test checks interoperability.
 
 | Local measurement | Result |
 | --- | ---: |
-| Tests | 11/11 passed |
+| Tests | 17/17 passed |
 | Official intent rows | 40 |
 | Distinct request texts | 13 |
 | Task successes | 35/40 (87.5%) |
 | Cases with detected constraint violations | 0/40 |
 | Mean MCP calls per case | 3.35 |
-| Mean end-to-end time per case | 665.92 ms |
+| Mean end-to-end time per case | 667.17 ms |
 | External model charges | USD 0 |
 
 See results.json for every response, tool sequence and failure. Timing includes token creation, simulated word streaming, checks and scripted confirmation turns. It excludes real network and model time. Zero model charges exclude hosting and electricity. This is a local rubric, not a score from the organisers. A preview case must reach the requested preview and complete after yes. A refusal or alternative counts where allowed. The harness checks cart and order contents, constraints, availability, selected task details and premature placement. It does not assess every nuance of language or cross-contact. Repeated wording reduces coverage.
@@ -83,7 +87,9 @@ Misses are IDs 5, 15, 20, 29 and 34. Pune has no paneer biryani for the ten-port
 
 ## Optional model and deployment
 
-The default agent uses deterministic parsing and a state machine. For an optional OpenAI-compatible chat completions endpoint accepting function tools, set MODEL_URL to the complete endpoint, MODEL_NAME to the deployed model and MODEL_KEY privately in the server environment. Restart. The provider receives the current request text, which can contain personal details. Use synthetic data. The provider can propose search filters only. A failed model call falls back to local rules. This path is unverified and excluded from measurements. No model training or fine-tuning was done.
+For Groq, set GROQ_API_KEY in the server host’s private variables and deploy. GROQ_MODEL defaults to llama-3.3-70b-versatile. Keep credentials out of browser code and Git. Open Ask Genie and send “show spicy vegetarian dishes under 300”. Expand the trace to check for “Groq · search” or “Local fallback”. The provider label alone indicates configuration only.
+
+The default agent uses deterministic parsing and a state machine. For an optional OpenAI-compatible chat completions endpoint accepting function tools, set MODEL_URL to the complete endpoint, MODEL_NAME to the deployed model and MODEL_KEY privately in the server environment. Restart. The provider receives the current request text, which can contain personal details. Use synthetic data. The provider can propose search filters only. A failed model call falls back to local rules. Provider responses are mocked in tests. The evaluation excludes provider calls. No model training or fine-tuning was done.
 
 ```sh
 docker build -t twiggy .

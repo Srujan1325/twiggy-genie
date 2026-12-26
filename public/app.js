@@ -40,13 +40,105 @@ async function stream(path,body,cb,signal){
   frames.filter(f=>f.startsWith('data: ')).forEach(f=>cb(JSON.parse(f.slice(6))))
  }
 }
+let catalog=[],activeCuisine='',openShop='',catalogRequest=0
+const cuisines=['South Indian','Chinese','Biryani','Street Food','Healthy','Desserts','North Indian','Seafood']
+function tab(name){
+ document.body.dataset.tab=name
+ for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-pressed',String(b.id===name))
+ if(name==='assistant')scrollFeed()
+}
+for(const b of document.querySelectorAll('#tabs button'))b.onclick=()=>tab(b.id)
+function photo(parent,cuisine){
+ const el=add(parent,'div','','photo food'+cuisines.indexOf(cuisine))
+ el.setAttribute('aria-hidden','true')
+}
+function drawCards(){
+ const query=$('#lookup').value.trim().toLowerCase()
+ const cards=$('#cards')
+ cards.replaceChildren()
+ const shops=catalog.filter(r=>(!activeCuisine||activeCuisine===r.cuisine)&&[r.name,r.cuisine,...r.menu.map(d=>d.name)].some(x=>x.toLowerCase().includes(query)))
+ $('#area').textContent=state.profile.city+'  /  '+shops.length+' open '+(shops.length===1?'restaurant':'restaurants')
+ if(!shops.length)add(cards,'p','No matches. Try another search or review your saved preferences.')
+ for(const r of shops){
+  const b=button(cards,'',()=>showMenu(r.id))
+  b.className='shop'
+  photo(b,r.cuisine)
+  const line=add(b,'div','','shopline')
+  add(line,'strong',r.name)
+  add(line,'span','★ '+r.rating.toFixed(1),'stars')
+  add(b,'small',r.cuisine+' · From ₹'+Math.min(...r.menu.map(d=>d.price)))
+  add(b,'div','From '+Math.min(...r.menu.map(d=>d.eta_minutes))+' min   ·   View menu →','go')
+ }
+}
+async function loadCatalog(){
+ const seq=++catalogRequest
+ try{
+  const {restaurants,dishes}=await api('search_restaurants',{limit:500})
+  if(seq!==catalogRequest)return
+  catalog=restaurants.map(r=>({...r,menu:dishes.filter(d=>d.restaurant_id===r.id)})).filter(r=>r.menu.length).sort((a,b)=>b.rating-a.rating)
+  const groups=[...new Set(catalog.map(r=>r.cuisine))]
+  catalog.sort((a,b)=>catalog.filter(x=>x.cuisine===a.cuisine&&x.rating>a.rating).length-catalog.filter(x=>x.cuisine===b.cuisine&&x.rating>b.rating).length)
+  activeCuisine=''
+  $('#filters').replaceChildren()
+  for(const c of ['',...groups]){
+   const b=button($('#filters'),c||'All',()=>{
+    activeCuisine=c
+    for(const x of $('#filters').children)x.setAttribute('aria-pressed',String(x===b))
+    drawCards()
+   })
+   b.setAttribute('aria-pressed',String(!c))
+  }
+  drawCards()
+  if(openShop)showMenu(openShop)
+ }catch(e){$('#area').textContent=e.message}
+}
+$('#lookup').oninput=drawCards
+function backToList(){
+ openShop=''
+ $('#listing').hidden=false
+ $('#menu').hidden=true
+ $('#explore').scrollTop=0
+}
+async function showMenu(id){
+ const shop=catalog.find(r=>r.id===id)
+ if(!shop)return backToList()
+ openShop=id
+ const menu=$('#menu')
+ menu.hidden=false
+ $('#listing').hidden=true
+ $('#explore').scrollTop=0
+ menu.replaceChildren()
+ button(menu,'← Restaurants',backToList)
+ photo(menu,shop.cuisine)
+ add(menu,'h2',shop.name)
+ add(menu,'small',shop.cuisine+' · ★ '+shop.rating.toFixed(1)+' · '+state.profile.city)
+ button(menu,'Ask Genie to compare dishes',()=>send('Compare dishes at '+shop.id,'Compare dishes at '+shop.name)).className='consult'
+ const box=add(menu,'div','Checking your preferences…')
+ try{
+  const {dishes}=await api('get_menu',{restaurant_id:id})
+  box.textContent=dishes.length?'':'No dishes fit this profile.'
+  const q=$('#lookup').value.toLowerCase().trim()
+  dishes.sort((a,b)=>Number(b.name.toLowerCase().includes(q))-Number(a.name.toLowerCase().includes(q))||a.price-b.price)
+  for(const d of dishes){
+   const line=add(box,'div','','dish')
+   const left=add(line,'div','')
+   add(left,'strong',d.name+' · ₹'+d.price)
+   add(left,'div',d.veg_type+' · '+d.eta_minutes+' min · Spice '+d.spice_level+'/5'+(d.jain_friendly?' · Jain':''))
+   add(left,'small',d.allergens.length?'Contains '+d.allergens.join(', '):'No allergens listed')
+   button(line,'+ Add',()=>send('Add '+d.id,'Add '+d.name))
+  }
+ }catch(e){box.textContent=e.message}
+}
 function render(next){
  const prev=state
  state=next
  const {profile:p,cart:c,orders}=next
+ if(JSON.stringify(prev?.profile)!==JSON.stringify(p)){if(prev&&prev.profile.city!==p.city)$('#lookup').value='';loadCatalog()}
+ $('#basket').textContent='Cart · ₹'+c.total
+ $('#clear').hidden=!c.items.length
  $('#where').textContent=p.city+' ⌄'
  $('#prefs').textContent=field('diet').querySelector('[value="'+p.diet+'"]').textContent+' · ₹'+p.budget+' limit\n'+(p.allergens.length?'Avoid '+p.allergens.join(', '):'No allergies listed')+'\n'+p.address
- $('#count').textContent=c.items.reduce((s,d)=>s+d.quantity,0)+' items'
+ const n=c.items.reduce((s,d)=>s+d.quantity,0);$('#count').textContent=n+(n===1?' item':' items')
  $('#items').replaceChildren()
  for(const d of c.items){
   const item=add($('#items'),'div','','item')
@@ -70,12 +162,14 @@ function render(next){
   if(['PLACED','ACCEPTED'].includes(o.status))button(item,'Cancel order',()=>send('cancel order '+o.order_id))
  }
 }
-async function send(message){
+async function send(message,label=message){
  if(busy||!message.trim())return
  busy=true
  $('#prompt').value=''
  $('#send').disabled=true
- bubble(message,'mine')
+ tab('assistant')
+ for(const b of document.querySelectorAll('#feed .chips button'))b.disabled=true
+ bubble(label,'mine')
  const trace=add($('#feed'),'details',''),summary=add(trace,'summary','Checking…')
  const answer=bubble(''),calls=[]
  try{
@@ -91,7 +185,7 @@ async function send(message){
     render(e.state)
     if(!calls.length)trace.remove()
     const row=add($('#feed'),'div','','chips')
-    for(const d of e.options||[])button(row,d.name+' · ₹'+d.price+' · '+d.eta_minutes+' min',()=>send('Add '+d.id))
+    for(const [i,d] of (e.options||[]).entries())button(row,d.name+' · ₹'+d.price+' · '+d.eta_minutes+' min',()=>send(String(i+1),'Add '+d.name))
     if(['preview','again'].includes(e.kind)){
      button(row,e.kind==='again'?'Yes, confirm again':'Yes, place order',()=>send('yes'))
      button(row,'No',()=>send('no'))
@@ -101,7 +195,7 @@ async function send(message){
    scrollFeed()
   })
  }catch(e){answer.textContent=e.message;trace.remove()}
- finally{busy=false;$('#send').disabled=false;$('#prompt').focus()}
+ finally{busy=false;$('#send').disabled=false;if(!matchMedia('(max-width:850px)').matches)$('#prompt').focus()}
 }
 function settings(m){
  mode=m
@@ -145,6 +239,7 @@ $('#logout').onclick=async()=>{await api('logout',{});sessionStorage.clear();loc
 $('#close').onclick=()=>form.parentElement.close()
 $('#edit').onclick=$('#where').onclick=()=>settings('profile')
 $('#account').onclick=()=>settings(account?'profile':'login')
+$('#clear').onclick=()=>send('clear cart')
 $('#review').onclick=()=>send('preview')
 $('#compose').onsubmit=e=>{e.preventDefault();send($('#prompt').value)}
 $('#speak').onclick=()=>{
@@ -167,7 +262,10 @@ $('#mic').onclick=()=>{
 async function start(){
  const config=await api('config')
  for(const city of config.cities)add(field('city'),'option',city)
- if(config.model)$('#engine').textContent='Model-assisted search'
+ if(config.model){
+  $('#engine').textContent=config.provider+' assisted'
+  $('#disclosure').textContent='Simulated orders · Search messages go to '+config.provider+'. Avoid personal details.'
+ }
  if(!token)token=sessionStorage.token=(await api('eval/token',{city:'Bengaluru',diet:'veg',budget:500,allergens:[]})).token
  render(await api('me'))
  $('#account').textContent=account?'Account':'Sign in'

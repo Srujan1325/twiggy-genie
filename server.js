@@ -1,3 +1,4 @@
+import {provider} from './model.js'
 import http from 'node:http'
 import fs from 'node:fs'
 import {cities} from './catalog.js'
@@ -7,7 +8,7 @@ import {rpc,call,tools} from './mcp.js'
 import {turn} from './agent.js'
 import {setTimeout as sleep} from 'node:timers/promises'
 const busy=new Set(),hits=new Map()
-const staticFiles=new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/style.css',['style.css','text/css']]])
+const staticFiles=new Map([['/',['index.html','text/html']],['/app.js',['app.js','text/javascript']],['/style.css',['style.css','text/css']],['/food.webp',['food.webp','image/webp']]])
 function snapshot(uid){
  const s=read(uid)
  return {profile:s.profile,cart:cart(s),orders:s.orders.slice(0,10).map(o=>status(o)),pending:!!s.chat.pending}
@@ -36,7 +37,7 @@ export async function handle(req,res){
    res.writeHead(200,{'Content-Type':type+'; charset=utf-8'})
    return res.end(fs.readFileSync(new URL('./public/'+file,import.meta.url)))
   }
-  if(path==='/api/config')return send({cities,model:!!(process.env.MODEL_URL&&process.env.MODEL_NAME)})
+  if(path==='/api/config')return send({cities,model:!!provider(),provider:provider()?.name})
   let body={}
   if(method==='POST'){
    check(req.headers['content-type']?.startsWith('application/json'),'JSON required')

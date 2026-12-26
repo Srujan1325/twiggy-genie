@@ -2,6 +2,7 @@ import {Readable} from 'node:stream'
 import {EventEmitter} from 'node:events'
 process.env.DB=':memory:'
 delete process.env.MODEL_URL
+delete process.env.GROQ_API_KEY
 const {handle}=await import('./server.js')
 // Invoke the real HTTP handler with Node streams without binding a port.
 export async function request(path,body,token=''){

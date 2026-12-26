@@ -6,8 +6,17 @@
 <header><div class="brand"><svg viewBox="0 0 44 44" width="40" aria-hidden="true"><rect width="44" height="44" rx="14" fill="#ef5428"/><path d="M8 23Q22 45 36 23Z" fill="white"/><path d="M14 18Q11 14 16 11M22 18Q19 14 24 9M30 18Q27 14 32 11" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>Twiggy <i>Genie</i></div>
 <button id="where">Delivery profile</button><button id="account">Sign in</button>
 </header>
-<main><section>
-<div class="line"><b><span class="dot"></span> Genie chat</b><small id="engine">Local assistant</small><button id="speak" title="Read replies aloud">Voice off</button></div>
+<nav id="tabs"><button id="discover" aria-pressed="true">Restaurants</button><button id="assistant" aria-pressed="false">Ask Genie</button><button id="basket" aria-pressed="false">Cart · ₹0</button></nav>
+<main><article id="explore">
+<div id="listing"><small id="area">Finding restaurants…</small>
+<h1>Where shall we <em>eat?</em></h1>
+<input id="lookup" type="search" aria-label="Search restaurants and dishes" placeholder="Search for a dish, cuisine or restaurant">
+<div id="filters"></div><div id="cards" aria-live="polite"></div>
+<p class="note">Photos illustrate each cuisine. Prices and delivery estimates come from eligible menu items.</p></div>
+<div id="menu" hidden></div>
+</article>
+<div id="side"><section>
+<div class="line"><b><span class="dot"></span> Ask Genie</b><small id="engine">Local assistant</small><button id="speak" title="Read replies aloud">Voice off</button></div>
 <div id="feed" role="log">
 <div id="welcome">
 <svg viewBox="0 0 260 140" width="240" aria-hidden="true">
@@ -23,19 +32,19 @@
 <path d="M108 27q-9-8 0-19m23 19q-8-8 0-17" fill="none" stroke="#db9476"/>
 <path d="M19 62v20m-9-10h18m198 6v16m-8-8h16" stroke="#ee5829"/>
 </g></svg>
-<h1>What are you <em>craving?</em></h1><p>Tell me your budget, spice level or delivery time.<br>I’ll check your preferences and show you the total first.</p>
+<h1>I’m <em>Genie.</em></h1><p>Tell me what you’re craving. I can compare prices, check allergen labels and help you order.</p>
 <div id="ideas"></div></div></div>
 <form id="compose"><button id="mic" type="button" aria-label="Dictate your request" title="Dictate"><svg viewBox="0 0 24 24" width="21" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg></button><input id="prompt" required maxlength="600" autocomplete="off" placeholder="Ask Genie for a meal…" aria-label="Message"><button id="send" aria-label="Send">↑</button></form>
-<footer>Simulated orders · No payment or real delivery</footer></section>
+<footer><span id="disclosure">Simulated orders · No payment or delivery</span></footer></section>
 <aside><div class="line"><b>Your cart</b><small id="count">0 items</small></div>
 <div id="items"></div><div id="total"></div>
 <button class="primary" id="review" disabled>Review order →</button>
 <div class="rule"></div><div class="line"><b>Food preferences</b><button id="edit">Edit</button></div>
-<div id="prefs"></div><p class="note">Allergen checks use catalogue labels. Kitchen cross-contact is unknown.</p>
-<div id="orders"></div></aside></main>
+<div id="prefs"></div><button id="clear">Clear cart</button><p class="note">Allergen checks use catalogue labels. Kitchen cross-contact is unknown.</p>
+<div id="orders"></div></aside></div></main>
 <dialog><form id="settings"><div class="line"><h2 id="title">Profile</h2><button type="button" id="close">Close</button></div>
 <div id="credentials"><label>Email<input name="email" type="email" autocomplete="email"></label><label>Password<input name="password" type="password" minlength="8" placeholder="8 or more characters"></label></div>
-<div id="details"><label>Delivery address<input name="address" maxlength="250"></label><label>City<select name="city"></select></label>
+<div id="details"><label>Delivery address (use a sample)<input name="address" maxlength="250"></label><label>City<select name="city"></select></label>
 <label>Diet<select name="diet"><option value="veg">Vegetarian</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-vegetarian</option></select></label>
 <label>Allergens, separated by commas<input name="allergens" placeholder="peanut, dairy, gluten"></label>
 <label>Budget per order (₹)<input name="budget" type="number" min="1" max="100000"></label>

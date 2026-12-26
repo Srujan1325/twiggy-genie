@@ -47,3 +47,71 @@ label{display:block;font-size:14px;margin:10px 0}
 h2{margin:0}
 [hidden]{display:none!important}
 @media(max-width:850px){main{display:block;padding:12px}aside,section{width:100%;padding:16px}aside{height:auto;min-height:0;margin-top:12px}section{height:78dvh;min-height:510px}header{height:64px;gap:4px}.brand{font-size:20px}.brand svg{width:30px}#where,#account{padding:7px;font-size:12px}#engine{display:none}#welcome svg{max-width:160px}#welcome{padding:0}#ideas button{font-size:12px}#welcome p{font-size:14px}input{font-size:16px}}
+/* Discovery and assistant workspace */
+body{background:#f8f6ef}
+header{height:68px;padding:0 max(3vw,(100vw - 1380px)/2)}
+#tabs{display:flex;max-width:1420px;margin:0 auto;padding:14px 24px 0;gap:6px;justify-content:flex-end}
+#tabs #discover{display:none}
+#tabs button,#filters button{border:1px solid #ded9ce;background:white;white-space:nowrap;border-radius:24px}
+#tabs button[aria-pressed=true],body:not([data-tab]) #assistant,body[data-tab=discover] #assistant,#filters button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+main{max-width:1420px;gap:28px;padding:14px 24px}
+#explore,section,aside{height:calc(100dvh - 156px);min-height:450px;overflow:auto;scrollbar-width:thin}
+#explore{flex:1;min-width:0;padding-right:8px}
+#side{width:clamp(360px,33vw,455px)}
+aside{display:none;width:100%}
+body[data-tab=basket] aside{display:block}
+body[data-tab=basket] section{display:none}
+#area{text-transform:uppercase;font-size:12px;letter-spacing:1.3px;font-weight:700;color:#83552f}
+#listing h1{margin:8px 0 20px}
+#lookup{padding:14px 18px;border:1px solid #e3dbcb;border-radius:16px}
+#filters{display:flex;gap:7px;overflow:auto;padding:14px 0 19px;scrollbar-width:thin}
+#filters button{font-size:13px;padding:7px 13px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(228px,100%),1fr));gap:16px}
+.shop{background:white;border:1px solid var(--line);text-align:left;padding:0 0 14px;overflow:hidden;transition:box-shadow .2s,transform .2s;border-radius:18px}
+.shop:hover{background:white;transform:translateY(-2px);box-shadow:0 8px 22px #39260b12}
+.shopline{display:flex;justify-content:space-between;align-items:center;gap:5px;margin:13px 14px 4px;font-size:16px;line-height:1.28}
+.shop small,.go{display:block;margin:0 14px;font-weight:500}
+.go{color:#ac3912;font-size:13px;margin-top:9px;font-weight:650}
+.stars{white-space:nowrap;padding:4px 7px;border-radius:8px;background:#e6f3e7;color:#206342;font-size:12px}
+.photo{width:100%;aspect-ratio:2.4;background:#efd6ac url('/food.webp') 0 0/202% 405% no-repeat}
+.food1{background-position:100% 0}.food2{background-position:0 33.33%}.food3{background-position:100% 33.33%}.food4{background-position:0 66.67%}.food5{background-position:100% 66.67%}.food6{background-position:0 100%}.food7{background-position:100% 100%}
+#menu .photo{margin:12px 0 20px;border-radius:22px;max-width:600px}
+#menu h2{font:42px/1.15 Georgia,serif;letter-spacing:-1px}
+.consult{display:block;background:#ffeadc;color:#98310d;margin:15px 0}
+.dish{padding:16px 0;border-top:1px solid #e1dbcd;display:flex;justify-content:space-between;gap:14px;align-items:center;font-size:14px}
+.dish strong{font-size:16px}
+.dish button{background:white;color:#ab3612;border:1px solid #dfbba7;white-space:nowrap}
+.dish button:hover,.consult:hover{background:#ffd8bf}
+section{padding:16px;overflow:hidden}
+section .line{font-size:16px}
+#speak{font-size:12px}
+#welcome svg{width:172px;flex-shrink:0}
+#welcome h1{font-size:40px}
+#welcome p{font-size:14px}
+#ideas button{font-size:13px}
+#engine{font-size:12px}
+#feed .chips button{white-space:normal;text-align:left}
+#compose{padding:6px}
+#prompt{font-size:14px;padding:8px 0}
+#clear{color:#a03018}
+footer{font-size:11px}
+@media(max-width:850px){
+ header{height:62px;padding:0 12px}
+ #tabs{justify-content:center;padding:12px 4px 0}
+ #tabs #discover{display:block}
+ #tabs button{font-size:13px;padding:8px 13px}
+ body:not([data-tab]) #assistant,body[data-tab=discover] #assistant{background:white;color:var(--ink);border-color:var(--line)}
+ main{padding:12px}
+ #side{width:100%}
+ body:not([data-tab]) #side,body[data-tab=discover] #side,body[data-tab=assistant] #explore,body[data-tab=basket] #explore{display:none}
+ #explore,section,aside{margin:0;height:calc(100dvh - 136px);min-height:340px}
+ #explore{padding:4px}
+ #cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .shopline{font-size:14px;margin:10px 9px 4px;flex-wrap:wrap}
+ .shop small,.go{margin:5px 9px 0;font-size:12px}
+ .stars{font-size:11px;padding:3px 5px}
+ #prompt{font-size:16px}
+ #engine{display:block;font-size:11px}
+ #menu h2{font-size:34px}
+}
+@media(max-width:360px){#cards{grid-template-columns:1fr}#tabs button{padding:7px 8px}.brand{font-size:17px}}

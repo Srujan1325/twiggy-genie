@@ -132,3 +132,79 @@ test('alternative needs selection and keeps the number of portions',async()=>{
  assert.equal(b.state.cart.items[0].quantity,2)
  assert.ok(b.state.cart.total<=500)
 })
+test('chat-only allergy is enforced by direct menu and cart tools',async()=>{
+ const u=await user({budget:1000})
+ const {turn}=await import('./agent.js')
+ const reply=await turn(u,'I have a dairy allergy, order paneer')
+ assert.equal(reply.kind,'refuse')
+ assert.deepEqual(read(u).profile.allergens,['dairy'])
+ assert.equal(call(u,'view_cart').total,0)
+ const d=call(u,'search_restaurants',{limit:500}).dishes
+ assert.ok(d.length&&d.every(i=>!i.allergens.includes('dairy')))
+ const paneer=[...dishes.values()].find(x=>x.name.includes('Paneer')&&restaurants.get(x.restaurant_id).city==='Bengaluru'&&restaurants.get(x.restaurant_id).is_open)
+ assert.throws(()=>add(u,paneer.id),/allergy/)
+})
+test('newly disclosed allergy removes incompatible items and cancels the old approval',async()=>{
+ const u=await user()
+ const {turn}=await import('./agent.js')
+ assert.equal((await turn(u,'order paneer')).kind,'preview')
+ const old=read(u).preview.confirmation_id
+ await turn(u,'Actually I am allergic to milk')
+ assert.equal(call(u,'view_cart').total,0)
+ assert.throws(()=>place(u,old))
+ assert.equal((await turn(u,'yes')).kind,'ask')
+})
+test('quantity edit respects a new budget and preserves original cart',async()=>{
+ const u=await user({budget:1000})
+ const {turn}=await import('./agent.js')
+ await turn(u,'add D0001')
+ assert.equal((await turn(u,'make it two under 500')).kind,'refuse')
+ assert.equal(call(u,'view_cart').total,343)
+ assert.equal((await turn(u,'yes')).kind,'ask')
+})
+test('dish name wins over restaurant name, including plurals',async()=>{
+ const {turn}=await import('./agent.js')
+ for(const text of ['order a dosa','order 2 dosas under 500','order 2 dosas under 900','order two idlis']){
+  const u=await user({budget:1000})
+  if(text.includes('under 500')){
+   assert.equal((await turn(u,text)).kind,'alternative')
+   assert.equal(call(u,'view_cart').total,0)
+   continue
+  }
+  assert.equal((await turn(u,text)).kind,'preview')
+  const item=call(u,'view_cart').items[0]
+  assert.match(item.name,text.includes('idli')?/idli/i:/dosa/i)
+  assert.equal(item.quantity,text==='order a dosa'?1:2)
+ }
+})
+test('compare menu, choose a suggestion, clear cart',async()=>{
+ const u=await user()
+ const {turn}=await import('./agent.js')
+ const r=await turn(u,'Compare dishes at R001')
+ assert.equal(r.kind,'options')
+ assert.ok(r.options.every(d=>d.restaurant_id==='R001'))
+ assert.equal(call(u,'view_cart').total,0)
+ await turn(u,'the first one')
+ assert.equal(call(u,'view_cart').items[0].id,r.options[0].id)
+ await turn(u,'clear cart')
+ assert.equal(call(u,'view_cart').total,0)
+})
+test('Groq adapter limits tool access, protects saved constraints and falls back on failure',async t=>{
+ const {turn}=await import('./agent.js')
+ const u=await user({diet:'veg'})
+ process.env.GROQ_API_KEY='synthetic-test'
+ t.after(()=>{delete process.env.GROQ_API_KEY})
+ let schema,url
+ const mock=t.mock.method(globalThis,'fetch',async(endpoint,opts)=>{
+  url=endpoint
+  schema=JSON.parse(opts.body)
+  return Response.json({choices:[{message:{tool_calls:[{function:{name:'search_restaurants',arguments:JSON.stringify({query:'dosa',diet:'nonveg',max_price:9999,confirmation_id:'invented'})}}]}}]})
+ })
+ const r=await turn(u,'show something crispy under 300')
+ assert.equal(url,'https://api.groq.com/openai/v1/chat/completions')
+ assert.deepEqual(schema.tools.map(t=>t.function.name),['search_restaurants'])
+ assert.ok(r.options.length&&r.options.every(d=>d.price<300&&d.veg_type==='veg'&&/dosa/i.test(d.name)))
+ mock.mock.mockImplementation(async()=>{throw Error('offline')})
+ assert.equal((await turn(u,'order a dosa')).kind,'preview')
+ assert.equal(read(u).orders.length,0)
+})

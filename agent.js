@@ -1,21 +1,25 @@
+import {interpret,provider} from './model.js'
+import {invalidate} from './commerce.js'
 import {read,change,check} from './store.js'
-import {dishes,restaurants,cuisines,safe} from './catalog.js'
-import {client,tools} from './mcp.js'
+import {dishes,restaurants,cuisines,safe,normalize} from './catalog.js'
+import {client} from './mcp.js'
 
 const names=[...new Set([...dishes.values()].map(d=>d.name.split(' (')[0].toLowerCase()))].sort((a,b)=>b.length-a.length)
 const numbers={one:1,two:2,three:3,four:4,ek:1,do:2,teen:3}
 const num=x=>numbers[x]??Number(x)
 function parse(text){
- const t=text.replace(/biryanis/g,'biryani').replace(/teekha|tikha|teekhi/g,'spicy').replace(/meetha/g,'dessert')
+ const t=text.replace(/(\d),(?=\d{3})/g,'$1').replace(/\b(biryani|idli|dosa|samosa|paratha|salad|thali|roll|prawn)s\b/g,'$1').replace(/\b(dosai|dosha)\b/g,'dosa').replace(/\b(bina|mat dalo)\b/g,'without').replace(/\b(kam mirch|kam teekha)\b/g,'mild').replace(/teekha|tikha|teekhi/g,'spicy').replace(/meetha/g,'dessert')
  const money=t.match(/(?:under|below|within|budget(?: of)?|less than|max|up to)\s*(?:rs\.?|₹)?\s*(\d+)(?!\d|\s*min)/)?.[1]??t.match(/(?:₹|rs\.?)\s*(\d+)|(\d+)\s*(?:rupees|ke andar|se kam)/)?.slice(1).find(Boolean)
  const eta=t.match(/(\d+)\s*(?:min|minute)/)?.[1]
  const q=t.match(/\b(?:make it |for |add |order |^)(\d+|one|two|three|four|ek|do|teen)\b(?!\s*(?:min|rupees|ke andar|se kam))/)?.[1]
  const quantity=q?num(q):1
- const avoid=[]
- for(const m of t.matchAll(/(?:no |without |avoid |allergic to |free of )?(tree[ _-]?nuts?|peanuts?|nuts?|dairy|milk|eggs?|soy|gluten|shellfish|wheat)(?:[- ]free)?\b/g)){
-  if(m[0]!==m[1])avoid.push(m[1])
+ const avoid=new Set()
+ const allergy=/\b(tree[ _-]?nuts?|peanuts?|groundnuts?|nuts?|dairy|milk|lactose|eggs?|soya?|gluten|shellfish|wheat|shrimp|prawn)\b/g
+ for(const clause of t.split(/\b(?:but|order|add|want|recommend|show|suggest|please)\b|[.;]/)){
+  if(!/\b(?:allerg\w*|intoleran\w*|no|avoid|without|free|exclude|can't eat|cannot eat|nahi|nahin|bina)\b/.test(clause))continue
+  for(const m of clause.matchAll(allergy))avoid.add(normalize(m[1].replace(/groundnuts/,'groundnut').replace(/treenuts?/,'tree_nut')))
  }
- const a={exclude_allergens:avoid}
+ const a={exclude_allergens:[...avoid]}
  if(money)a.max_price=Number(money)-(/under|below|less than|se kam/.test(t)?1:0)
  if(eta)a.max_eta_minutes=Number(eta)
  if(/mild|less spicy|not spicy|light/.test(t))a.max_spice=2
@@ -26,35 +30,16 @@ function parse(text){
  if(cuisine)a.cuisine=cuisine
  if(/\bdesserts?\b|sweet dish/.test(t))a.cuisine='Desserts'
  const query=names.find(n=>t.includes(n))??t.match(/\b(chicken biryani|paneer|biryani|dosa|chicken|salad|idli|noodles|rice|prawn|fish|chaat|pizza|burger|pasta|thali|egg)\b/)?.[0]
- if(query&&!avoid.includes(query))a.query=query
+ if(query&&!avoid.has(normalize(query)))a.query=query
  const r=[...restaurants.values()].find(r=>t.includes(r.name.toLowerCase())||t.split(/\W+/).includes(r.id.toLowerCase()))
  if(r)a.restaurant_id=r.id
  return {a,quantity,unknownShop:!r&&/\bfrom [a-z ]+ \d+\b/.test(t)}
-}
-// Optional model only proposes read-only search parameters. No credentials, profile,
-// restaurant text, previous tool output or ordering capabilities go to the provider.
-async function interpret(text,emit){
- if(!process.env.MODEL_URL||!process.env.MODEL_NAME)return {}
- try{
-  const spec=tools[0]
-  const res=await fetch(process.env.MODEL_URL,{method:'POST',signal:AbortSignal.timeout(9000),
-   headers:{'Content-Type':'application/json',...(process.env.MODEL_KEY?{Authorization:'Bearer '+process.env.MODEL_KEY}:{})},
-   body:JSON.stringify({model:process.env.MODEL_NAME,messages:[{role:'system',content:'Translate dinner requests, including Hinglish, into one search. Extract only explicit filters. query is a short dish name. Omit uncertain fields.'},{role:'user',content:text}],
-   tools:[{type:'function',function:{name:spec.name,description:spec.description,parameters:spec.inputSchema}}],tool_choice:'auto'})})
-  const data=await res.json()
-  const fn=data.choices?.[0]?.message?.tool_calls?.[0]?.function
-  check(fn?.name===spec.name,'No search')
-  const values=JSON.parse(fn.arguments)
-  emit({model:'Search interpretation',usage:data.usage})
-  return Object.fromEntries(Object.entries(values).filter(([k])=>['query','cuisine','min_rating','min_spice','max_spice','max_price','max_eta_minutes','diet','exclude_allergens'].includes(k)))
- }catch{emit({model:'Using local parser'})}
- return {}
 }
 const brief=c=>c.items.map(i=>i.quantity+' × '+i.name+' from '+i.restaurant).join(', ')+' · ₹'+c.total+' · '+c.eta_minutes+' min'
 export async function turn(uid,message,emit=()=>{}){
  const t=message.trim().toLowerCase().replace(/[.!?]+$/,'')
  const call=client(uid,emit)
- const {profile:p,chat,orders,revision}=read(uid)
+ let {profile:p,chat,orders,revision}=read(uid)
  const reply=(kind,text,extra={})=>({kind,text,...extra})
  const ask=text=>reply('ask',text)
  const refuse=text=>reply('refuse',text)
@@ -66,7 +51,7 @@ export async function turn(uid,message,emit=()=>{}){
  }
  try{
   if(/^(yes|yes please|haan|ha|confirm|confirm order)$/.test(t)){
-   if(!chat.pending)return ask('Which cart should I preview first?')
+   if(!chat.pending)return ask('There’s no active checkout. Would you like to review your cart?')
    const o=call('place_order',{confirmation_id:chat.pending})
    if(o.status==='AWAITING_SECOND_CONFIRMATION'){
     remember({pending:o.confirmation_id})
@@ -82,10 +67,31 @@ export async function turn(uid,message,emit=()=>{}){
    const o=call(t.startsWith('cancel')?'cancel_order':'track_order',{order_id})
    return reply('status','Order '+order_id+' · '+o.status,{order_id})
   }
+  let {a,quantity,unknownShop}=parse(t)
+  // Persist explicit exclusions across chat, menu and direct tool calls.
+  const added=a.exclude_allergens.filter(x=>!p.allergens.map(normalize).includes(x))
+  if(added.length){
+   const removed=change(uid,s=>{
+    s.profile.allergens.push(...added)
+    const before=s.cart.length
+    s.cart=s.cart.filter(i=>safe(dishes.get(i.dish_id),s.profile.diet,s.profile.allergens))
+    invalidate(s)
+    s.chat={}
+    return before-s.cart.length
+   })
+   ;({profile:p,chat,revision}=read(uid))
+   if(removed)return refuse('I saved your exclusions and removed conflicting items. Review your cart before checkout.')
+  }
   const c=call('view_cart')
+  if(t==='clear cart'){
+   for(const i of c.items)call('add_to_cart',{dish_id:i.id,quantity:0,mode:'set'})
+   remember({cap:p.budget,filters:null,options:[]})
+   return reply('cart','Cart cleared. You can choose another restaurant.')
+  }
   if(/^(preview|checkout|check out|place order|order now|preview order)$/.test(t))return review()
   if(/^(cart|show cart|view cart)$/.test(t))return reply('cart',c.items.length?brief(c):'Your cart is empty.')
-  let {a,quantity,unknownShop}=parse(t)
+  if(/^(hi|hey|hello|help|what can you do)$/.test(t))return reply('help','I can find a meal, compare dishes, edit your cart or track an order. Try “show spicy food under ₹300”, or pick a restaurant and ask me about its menu.')
+  if(added.length&&!a.query&&!a.cuisine&&!a.restaurant_id&&!/lunch|dinner|breakfast|something|food|spicy/.test(t))return reply('preferences','I saved '+added.join(', ')+' in your exclusions. What would you like to eat?')
   if(unknownShop)return ask('I can’t find that restaurant in '+p.city+'. Would you like another nearby option?')
   const swap=/\b(swap|replace|instead)\b/.test(t)
   const edit=/^(make (it|that)|change|remove|delete|set)\b/.test(t)
@@ -99,8 +105,12 @@ export async function turn(uid,message,emit=()=>{}){
     const q=t.match(/\b(\d+|one|two|three|four|do|ek|teen)\b/)?.[1]
     if(!q&&!/remove|delete/.test(t))return ask('How many portions would you like?')
     const count=/remove|delete/.test(t)?0:num(q)
-    check(c.total+(count-old.quantity)*old.price<=(chat.cap??p.budget),'That exceeds your requested budget.')
+    const limit=Math.min(chat.cap??p.budget,p.budget,a.max_price??p.budget)
+    const total=c.total+(count-old.quantity)*old.price
+    check(count===0||total<=limit,'That would be ₹'+total+', above your ₹'+limit+' limit. Your cart is unchanged.')
+    if(count)check(safe(dishes.get(old.id),a.diet??p.diet,a.exclude_allergens),'That change conflicts with your preferences.')
     const next=call('add_to_cart',{dish_id:old.id,mode:'set',quantity:count,revision})
+    remember({cap:next.items.length?limit:p.budget,options:[]})
     return next.items.length?review():reply('cart','Your cart is empty.')
    }
    quantity=old.quantity
@@ -112,15 +122,19 @@ export async function turn(uid,message,emit=()=>{}){
   const usual=/\busual\b|order again/.test(t)
   const recent=orders.find(o=>!o.cancelled)?.items[0]
   if(usual&&!recent)return ask('I don’t have a past order yet. What would you like?')
-  const chosen=usual?recent.id:id??chat.options?.[Number(t.match(/^(?:add |choose )?([123])$/)?.[1])-1]
-  if(!chosen&&!swap&&process.env.MODEL_URL){
+  const position=t.match(/^(?:add |choose |take )?(?:the )?(1|2|3|first|second|third)(?: one)?$/)?.[1]
+  const chosen=usual?recent.id:id??chat.options?.[({first:1,second:2,third:3}[position]??Number(position))-1]
+  if(!chosen&&!swap&&provider()&&!a.restaurant_id&&!/^(something nice|something good|anything|surprise me)$/.test(t)){
+   const localQuery=a.query
    const inferred=await interpret(t,emit)
+   if(localQuery){delete inferred.cuisine;delete inferred.query}
+   if(!localQuery&&inferred.query&&![...dishes.values()].some(d=>d.name.toLowerCase().includes(inferred.query)))delete inferred.query
    a={...inferred,...a,exclude_allergens:[...new Set([...(inferred.exclude_allergens??[]),...a.exclude_allergens])]}
   }
   check(read(uid).revision===revision,'Your cart changed. Review it and try again.')
   if(!chosen&&!swap&&!a.query&&!a.cuisine&&!a.restaurant_id&&!a.diet&&a.min_spice===undefined&&a.max_spice===undefined&&!a.max_price&&!a.max_eta_minutes&&!/\b(dinner|lunch|breakfast|suggest|recommend|hungry|kuch)\b/.test(t))
    return ask('What dish or cuisine are you in the mood for?')
-  if(chosen&&chat.options?.includes(chosen)&&!usual&&!swap){
+  if(position&&chosen&&chat.options?.includes(chosen)&&!usual&&!swap){
    quantity=chat.suggestedQuantity??quantity
    a={...chat.filters,...a,exclude_allergens:[...new Set([...(chat.filters.exclude_allergens??[]),...a.exclude_allergens])]}
   }
@@ -131,7 +145,11 @@ export async function turn(uid,message,emit=()=>{}){
   const cap=Math.min(p.budget,a.max_price??p.budget,c.items.length?chat.cap??p.budget:p.budget)
   const available=cap-c.total+(swap?target[0].quantity*target[0].price:0)
   const filters={...a,max_price:Math.floor(available/quantity),limit:500}
-  if(c.items.length&&(!swap||c.items.length>1))filters.restaurant_id=c.items[0].restaurant_id
+  if(c.items.length&&(!swap||c.items.length>1)){
+   const requested=chosen?dishes.get(chosen)?.restaurant_id:a.restaurant_id
+   if(requested&&requested!==c.items[0].restaurant_id)return refuse('Your cart is from '+c.items[0].restaurant+'. Clear it before switching restaurants.')
+   filters.restaurant_id=c.items[0].restaurant_id
+  }
   if(chosen)filters.restaurant_id=dishes.get(chosen)?.restaurant_id??'unknown'
   const rows=call('search_restaurants',filters).dishes
   const meal=/breakfast|lunch|dinner/.test(t)
@@ -139,9 +157,9 @@ export async function turn(uid,message,emit=()=>{}){
    const preference=d=>Number(d.cuisine==='Desserts')*3+Number(!(/breakfast/.test(t)?/idli|dosa|upma|vada/i:/rice|biryani|thali|dal |khichdi|salad|paneer/i).test(d.name))
    rows.sort((x,y)=>preference(x)-preference(y))
   }
-  const matches=rows.filter(d=>(!chosen||d.id===chosen)&&(!swap||d.id!==target[0].id))
+  const matches=rows.filter(d=>(!a.query||d.name.toLowerCase().includes(a.query))&&(!chosen||d.id===chosen)&&(!swap||d.id!==target[0].id))
   if(!matches.length){
-   if(a.query&&/egg|prawn|peanut|paneer|chicken/.test(a.query)){
+   if(a.query){
     const examples=[...dishes.values()].filter(d=>d.name.toLowerCase().includes(a.query))
     if(examples.length&&examples.every(d=>!safe(d,p.diet,[...p.allergens,...a.exclude_allergens])))return refuse('I can’t add '+a.query+' because it conflicts with your diet or allergy settings. Try a different dish.')
    }
@@ -159,10 +177,13 @@ export async function turn(uid,message,emit=()=>{}){
    return refuse(reason+' Try a different dish or a smaller quantity.')
   }
   const top=matches.slice(0,3)
-  const browse=!chosen&&!swap&&/^(find|show|suggest|recommend|browse|search|what|list|menu)\b/.test(t)
+  const browse=!chosen&&!swap&&(/\b(find|show|suggest|recommend|browse|search|what|list|menu|compare|options|dikhao|batao|best|which)\b/.test(t)||!/\b(order|add|get|want|bring|send|give|chahiye|mangao|please|for two|lunch|dinner|breakfast|food|dessert|spicy|under|usual)\b/.test(t)&&!a.query)
   if(browse){
    remember({options:top.map(i=>i.id),filters:a,suggestedQuantity:quantity})
-   return reply('options','Here are my picks. Which one would you like?',{options:top})
+   const cheapest=top.reduce((x,y)=>x.price<=y.price?x:y)
+   const fastest=top.reduce((x,y)=>x.eta_minutes<=y.eta_minutes?x:y)
+   const intro=a.restaurant_id?'Of these picks at '+top[0].restaurant:'From these matches'
+   return reply('options',intro+', '+cheapest.name+' costs the least at ₹'+cheapest.price+'. '+(fastest.id===cheapest.id?'It’s also the quickest':fastest.name+' is quickest')+' at '+fastest.eta_minutes+' min. Which would you like?',{options:top})
   }
   const d=top[0]
   call('add_to_cart',{dish_id:d.id,quantity,revision,...(swap?{replace_id:target[0].id}:{})})
