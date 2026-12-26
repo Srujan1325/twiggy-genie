@@ -1,0 +1,49 @@
+*{box-sizing:border-box}
+:root{--ink:#31241e;--muted:#786a62;--line:#e9e2d9;--orange:#e34a1a;--cream:#fbf8f2}
+body{margin:0;background:var(--cream);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header,.line,main,.brand,#compose,.row{display:flex;align-items:center;gap:12px}
+header{height:78px;background:white;border-bottom:1px solid var(--line);padding:0 max(4vw,(100vw - 1240px)/2)}
+.brand{font-size:25px;font-weight:850;letter-spacing:-1.3px;gap:6px;margin-right:auto}
+i,em,#edit,#error{color:var(--orange)}i{font-style:normal}
+button,input,select{font:inherit;color:inherit}
+button{border:none;background:transparent;cursor:pointer;font-weight:600;font-size:14px;padding:8px 12px;border-radius:14px}
+button:hover{background:#f6ede3}button:disabled{cursor:default;opacity:.45}
+#account,.primary,#send{background:var(--ink);color:white;padding:11px 20px}
+main{max-width:1280px;margin:auto;align-items:stretch;padding:26px 20px;gap:24px}
+aside,section,dialog{border:1px solid var(--line);border-radius:25px;background:white;padding:24px}
+aside,section{height:calc(100dvh - 130px);min-height:570px}
+section{flex:1;min-width:0;display:flex;flex-direction:column}
+aside{width:340px;overflow:auto}
+.line{justify-content:space-between;font-size:18px;min-height:40px}
+small,footer,.note,p{color:var(--muted)}
+small,footer,.note,summary{font-size:13px}
+#engine{margin-left:auto}
+.dot{display:inline-block;background:#2c965e;border-radius:50%;width:9px;height:9px;margin:0 6px 2px 0}
+#feed{flex:1;overflow:auto;padding:10px 3px;overflow-wrap:anywhere}
+#welcome{text-align:center;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px}
+h1{font:normal clamp(36px,4vw,58px)/1.05 Georgia,serif;letter-spacing:-2px;margin:16px 0 0}
+p{margin:12px 0 20px}
+#ideas,.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#ideas button,.chips button,#where,#speak{border:1px solid var(--line);border-radius:30px;background:#fffdf9}
+#ideas button:hover,.chips button:hover{border-color:var(--orange)}
+#compose{border:1px solid #dacfc0;border-radius:22px;padding:10px;gap:5px;box-shadow:0 5px 18px #582b0610}
+input,select{border:1px solid var(--line);padding:11px;border-radius:12px;background:white;width:100%}
+#prompt{border:none;min-width:0}
+#send{background:var(--orange);font-size:23px;border-radius:15px;padding:4px 15px}
+footer{text-align:center;margin-top:10px}
+#items:empty:before{content:"Your cart is empty.\A Choose a dish in chat to get started.";white-space:pre-line;text-align:center;display:block;background:var(--cream);border-radius:18px;padding:38px 10px;color:var(--muted);font-size:14px;margin:20px 0}
+.primary{width:100%;background:var(--orange);font-size:16px}
+.rule,#orders:not(:empty){border-top:1px solid var(--line);margin-top:24px;padding-top:20px}
+.row{justify-content:space-between;margin:12px 0}
+#prefs,.bubble,.item{padding:15px;background:var(--cream);border-radius:16px;margin:10px 0;white-space:pre-line}
+.bubble{width:fit-content;max-width:90%}
+.mine{background:var(--ink);color:white;margin-left:auto}
+.chips{justify-content:start;margin-bottom:15px}
+summary{cursor:pointer;color:var(--muted)}
+pre{white-space:pre-wrap;font-size:12px}
+dialog{width:min(430px,94vw);color:inherit}
+dialog::backdrop{background:#27160d66}
+label{display:block;font-size:14px;margin:10px 0}
+h2{margin:0}
+[hidden]{display:none!important}
+@media(max-width:850px){main{display:block;padding:12px}aside,section{width:100%;padding:16px}aside{height:auto;min-height:0;margin-top:12px}section{height:78dvh;min-height:510px}header{height:64px;gap:4px}.brand{font-size:20px}.brand svg{width:30px}#where,#account{padding:7px;font-size:12px}#engine{display:none}#welcome svg{max-width:160px}#welcome{padding:0}#ideas button{font-size:12px}#welcome p{font-size:14px}input{font-size:16px}}
